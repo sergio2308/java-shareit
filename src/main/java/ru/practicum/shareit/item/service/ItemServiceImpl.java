@@ -2,9 +2,9 @@ package ru.practicum.shareit.item.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import ru.practicum.shareit.error.NotFoundException;
 import ru.practicum.shareit.item.model.Item;
 import ru.practicum.shareit.item.storage.ItemStorage;
-import ru.practicum.shareit.user.User;
 import ru.practicum.shareit.user.service.UserService;
 
 import java.util.List;
@@ -18,18 +18,27 @@ public class ItemServiceImpl implements ItemService {
     @Override
     public Item createItem(Long userId, Item item) {
         userService.getUserById(userId); // Проверяем, что пользователь существует
-        item.setOwner(new User(userId, null, null));
         return itemStorage.createItem(item);
     }
 
     @Override
     public Item updateItem(Long userId, Long itemId, Item item) {
-        userService.getUserById(userId); // Проверяем, что пользователь существует
         Item existingItem = itemStorage.getItemById(itemId);
         if (!existingItem.getOwner().getId().equals(userId)) {
-            throw new RuntimeException("Only owner can update item");
+            throw new NotFoundException("Вещь не найдена или пользователь не является владельцем");
         }
-        return itemStorage.updateItem(itemId, item);
+
+        if (item.getName() != null) {
+            existingItem.setName(item.getName());
+        }
+        if (item.getDescription() != null) {
+            existingItem.setDescription(item.getDescription());
+        }
+        if (item.getAvailable() != null) {
+            existingItem.setAvailable(item.getAvailable());
+        }
+
+        return itemStorage.updateItem(itemId, existingItem);
     }
 
     @Override
