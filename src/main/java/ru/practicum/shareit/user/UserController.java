@@ -33,14 +33,11 @@ public class UserController {
 
     @GetMapping
     public ResponseEntity<List<UserDto>> getAllUsers() {
-        return ResponseEntity.ok(userService.getAllUsers().stream()
-                .map(UserMapper::toUserDto)
-                .collect(Collectors.toList()));
+        return ResponseEntity.ok(userService.getAllUsers().stream().map(UserMapper::toUserDto).collect(Collectors.toList()));
     }
 
     @PatchMapping("/{userId}")
-    public ResponseEntity<UserDto> updateUser(@PathVariable Long userId,
-                                              @RequestBody UserDto userDto) {
+    public ResponseEntity<UserDto> updateUser(@PathVariable Long userId, @RequestBody UserDto userDto) {
         return ResponseEntity.ok(UserMapper.toUserDto(userService.updateUser(userId, UserMapper.toUser(userDto))));
     }
 

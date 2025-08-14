@@ -2,15 +2,17 @@ package ru.practicum.shareit.item;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import ru.practicum.shareit.error.ErrorResponse;
+import ru.practicum.shareit.error.ForbiddenException;
+import ru.practicum.shareit.error.NotFoundException;
 import ru.practicum.shareit.error.ValidationException;
 import ru.practicum.shareit.item.dto.ItemDto;
-import ru.practicum.shareit.item.mapper.ItemMapper;
 import ru.practicum.shareit.item.service.ItemService;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/items")
@@ -20,50 +22,48 @@ public class ItemController {
     private static final String USER_ID_HEADER = "X-Sharer-User-Id";
 
     @PostMapping
-    public ResponseEntity<ItemDto> createItem(@RequestHeader(USER_ID_HEADER) Long userId,
-                                              @Valid @RequestBody ItemDto itemDto) {
-        validateItem(itemDto);
-        return ResponseEntity.ok(ItemMapper.toItemDto(itemService.createItem(userId, ItemMapper.toItem(itemDto))));
+    public ResponseEntity<Object> createItem(@RequestHeader(USER_ID_HEADER) Long userId, @Valid @RequestBody ItemDto itemDto) {
+        try {
+            ItemDto createdItem = itemService.createItem(userId, itemDto);
+            return ResponseEntity.ok(createdItem);
+        } catch (NotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(e.getMessage()));
+        } catch (ValidationException e) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+        }
     }
 
     @PatchMapping("/{itemId}")
-    public ResponseEntity<ItemDto> updateItem(@RequestHeader(USER_ID_HEADER) Long userId,
-                                              @PathVariable Long itemId,
-                                              @RequestBody ItemDto itemDto) {
-        return ResponseEntity.ok(ItemMapper.toItemDto(itemService.updateItem(userId, itemId, ItemMapper.toItem(itemDto))));
+    public ResponseEntity<Object> updateItem(@RequestHeader(USER_ID_HEADER) Long userId, @PathVariable Long itemId, @RequestBody ItemDto itemDto) {
+        try {
+            ItemDto updatedItem = itemService.updateItem(userId, itemId, itemDto);
+            return ResponseEntity.ok(updatedItem);
+        } catch (NotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(e.getMessage()));
+        } catch (ForbiddenException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(e.getMessage()));
+        }
     }
 
     @GetMapping("/{itemId}")
-    public ResponseEntity<ItemDto> getItemById(@PathVariable Long itemId) {
-        return ResponseEntity.ok(ItemMapper.toItemDto(itemService.getItemById(itemId)));
+    public ResponseEntity<Object> getItemById(@PathVariable Long itemId) {
+        try {
+            ItemDto item = itemService.getItemById(itemId);
+            return ResponseEntity.ok(item);
+        } catch (NotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(e.getMessage()));
+        }
     }
 
     @GetMapping
     public ResponseEntity<List<ItemDto>> getAllItemsByOwner(@RequestHeader(USER_ID_HEADER) Long userId) {
-        return ResponseEntity.ok(itemService.getAllItemsByOwner(userId).stream()
-                .map(ItemMapper::toItemDto)
-                .collect(Collectors.toList()));
+        List<ItemDto> items = itemService.getAllItemsByOwner(userId);
+        return ResponseEntity.ok(items);
     }
 
     @GetMapping("/search")
     public ResponseEntity<List<ItemDto>> searchItems(@RequestParam String text) {
-        if (text.isBlank()) {
-            return ResponseEntity.ok(List.of());
-        }
-        return ResponseEntity.ok(itemService.searchItems(text).stream()
-                .map(ItemMapper::toItemDto)
-                .collect(Collectors.toList()));
-    }
-
-    private void validateItem(ItemDto itemDto) {
-        if (itemDto.getName() == null || itemDto.getName().isBlank()) {
-            throw new ValidationException("Название не может быть пустым");
-        }
-        if (itemDto.getDescription() == null || itemDto.getDescription().isBlank()) {
-            throw new ValidationException("Описание не может быть пустым");
-        }
-        if (itemDto.getAvailable() == null) {
-            throw new ValidationException("Статус доступности должен быть указан");
-        }
+        List<ItemDto> items = itemService.searchItems(text);
+        return ResponseEntity.ok(items);
     }
 }
